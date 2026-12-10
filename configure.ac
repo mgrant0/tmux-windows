@@ -141,12 +141,12 @@ AC_COMPILE_IFELSE([AC_LANG_SOURCE(
 )
 AM_CONDITIONAL(IS_SUNCC, test "x$found_suncc" = xyes)
 
-# Native Windows (mingw-w64) has no POSIX layer. compat/win32.h declares what
-# tmux needs, compat/win32-*.c provides it and the directory compat/win32
+# Native Windows (mingw-w64) has no POSIX layer. win32/win32.h declares what
+# tmux needs, win32/*.c provides it and the directory win32/include
 # holds stand-ins for the system headers that do not exist.
 case "$host_os" in
 	*mingw*)
-		win32_include=-I`cd "$srcdir" && pwd`/compat/win32
+		win32_include=-I`cd "$srcdir" && pwd`/win32/include
 		# Windows 10 version 1903 is the oldest with all that is used
 		# (AF_UNIX sockets, pseudo consoles, UTF-8 as the code page).
 		win32_include="$win32_include -D_WIN32_WINNT=0x0A00"
@@ -154,7 +154,7 @@ case "$host_os" in
 		SAVED_CPPFLAGS="$win32_include $SAVED_CPPFLAGS"
 		CPPFLAGS="$win32_include $CPPFLAGS"
 		LIBS="$LIBS -lws2_32 -liphlpapi -lbcrypt -luserenv -ladvapi32 -lpthread"
-		# In compat/win32-*.c, so not to be looked for or replaced.
+		# In win32/*.c, so not to be looked for or replaced.
 		ac_cv_func_closefrom=yes
 		ac_cv_func_flock=yes
 		ac_cv_func_getdtablesize=yes
@@ -163,7 +163,7 @@ case "$host_os" in
 		ac_cv_func_daemon=yes
 		ac_cv_have_decl_daemon=yes
 		ac_cv_func_clock_gettime=yes
-		# The terminal description is built in (compat/win32-term.c):
+		# The terminal description is built in (win32/term.c):
 		# there is no terminfo database to read, so no curses even if
 		# one is installed.
 		LIBTINFOW_CFLAGS=" "

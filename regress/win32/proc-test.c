@@ -15,7 +15,7 @@
  */
 
 /*
- * Test of compat/win32-proc.c on Windows: starting programs on sockets and
+ * Test of win32/proc.c on Windows: starting programs on sockets and
  * in pseudo consoles, waitpid, kill, signals through libevent and starting
  * the server.
  *

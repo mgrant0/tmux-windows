@@ -15,7 +15,7 @@
  */
 
 /*
- * Test of compat/win32-misc.c on Windows: users, the environment, time,
+ * Test of win32/misc.c on Windows: users, the environment, time,
  * uname and glob.
  */
 

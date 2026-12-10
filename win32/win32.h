@@ -19,8 +19,8 @@
 
 /*
  * The POSIX interfaces tmux uses that native Windows (mingw-w64) does not
- * have. The headers in compat/win32 stand in for the missing system headers
- * and all include this file; the functions are in compat/win32-*.c.
+ * have. The headers in win32/include stand in for the missing system headers
+ * and all include this file; the functions are in the .c files beside it.
  *
  * Two rules hold everywhere:
  *
@@ -330,7 +330,7 @@ char		*win32_ttyname(int);
 
 /*
  * The terminal description. There is no terminfo database and only one
- * terminal, the console host, so it is built in: see compat/win32-term.c.
+ * terminal, the console host, so it is built in: see win32/term.c.
  */
 struct win32_terminal;
 typedef struct win32_terminal TERMINAL;

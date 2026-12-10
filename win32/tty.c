@@ -26,7 +26,7 @@
 #include <termios.h>
 
 #include "compat.h"
-#include "win32-internal.h"
+#include "internal.h"
 
 /*
  * Terminals for native Windows. There are three kinds of terminal

@@ -11,7 +11,7 @@ mkdir -p "$OUT"
 trap 'rm -rf "$OUT"' 0
 
 $CC -Wall -Wextra -o "$OUT/path-test" regress/win32/path-test.c \
-    compat/win32-path.c
+    win32/path.c
 "$OUT/path-test"
 
 R="-Dsetupterm=w_setupterm -Ddel_curterm=w_del_curterm"
@@ -22,7 +22,7 @@ if [ -n "$NCURSES" ]; then
 	TERMINFO=$NCURSES/share/terminfo
 	export TERMINFO
 fi
-$CC -Wall -Wextra $R -c compat/win32-term.c -o "$OUT/win32-term.o"
+$CC -Wall -Wextra $R -c win32/term.c -o "$OUT/win32-term.o"
 $CC -Wall -Wextra $NCFLAGS -o "$OUT/term-test" regress/win32/term-test.c \
     "$OUT/win32-term.o" -lncurses
 "$OUT/term-test" xterm-256color tmux-256color screen-256color linux vt100 \

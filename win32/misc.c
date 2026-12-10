@@ -26,7 +26,7 @@
 #include <string.h>
 
 #include "compat.h"
-#include "win32-internal.h"
+#include "internal.h"
 
 /*
  * Small pieces of libc for native Windows: users, the environment, time,

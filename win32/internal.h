@@ -18,7 +18,7 @@
 #define COMPAT_WIN32_INTERNAL_H
 
 /*
- * What the compat/win32-*.c files share with each other. Nothing here is
+ * What the .c files of the layer share with each other. Nothing here is
  * for tmux itself.
  */
 

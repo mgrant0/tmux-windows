@@ -26,7 +26,7 @@
 #include <string.h>
 
 #include "compat.h"
-#include "win32-internal.h"
+#include "internal.h"
 
 /*
  * Descriptors for native Windows: the table of them, sockets, passing a

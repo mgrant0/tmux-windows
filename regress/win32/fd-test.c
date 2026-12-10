@@ -15,7 +15,7 @@
  */
 
 /*
- * Test of compat/win32-fd.c on Windows: sockets and passing descriptors
+ * Test of win32/fd.c on Windows: sockets and passing descriptors
  * from one process to another, raw and through imsg as tmux does it.
  *
  *	fd-test				the tests

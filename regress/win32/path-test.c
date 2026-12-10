@@ -1,6 +1,6 @@
 /*
- * Unit test for compat/win32-path.c. Plain C: builds and runs anywhere.
- * cc -o path-test regress/win32/path-test.c compat/win32-path.c && ./path-test
+ * Unit test for win32/path.c. Plain C: builds and runs anywhere.
+ * cc -o path-test regress/win32/path-test.c win32/path.c && ./path-test
  */
 #include <sys/types.h>
 

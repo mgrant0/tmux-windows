@@ -15,7 +15,7 @@
  */
 
 /*
- * Test of compat/win32-file.c on Windows: files, directories, ownership and
+ * Test of win32/file.c on Windows: files, directories, ownership and
  * the lock.
  *
  *	file-test			the tests

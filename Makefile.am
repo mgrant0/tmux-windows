@@ -250,17 +250,17 @@ endif
 # Add the POSIX layer for native Windows.
 if IS_WIN32
 nodist_tmux_SOURCES += \
-	compat/win32-fd.c \
-	compat/win32-file.c \
-	compat/win32-misc.c \
-	compat/win32-path.c \
-	compat/win32-proc.c \
-	compat/win32-term.c \
-	compat/win32-tty.c
+	win32/fd.c \
+	win32/file.c \
+	win32/misc.c \
+	win32/path.c \
+	win32/proc.c \
+	win32/term.c \
+	win32/tty.c
 # The manifest, which makes UTF-8 the code page of the process.
-LDADD += compat/win32-res.$(OBJEXT)
-compat/win32-res.$(OBJEXT): compat/win32.rc compat/win32.manifest
-	$(WINDRES) -I$(srcdir)/compat -o $@ $(srcdir)/compat/win32.rc
+LDADD += win32/win32-res.$(OBJEXT)
+win32/win32-res.$(OBJEXT): win32/win32.rc win32/win32.manifest
+	$(WINDRES) -I$(srcdir)/win32 -o $@ $(srcdir)/win32/win32.rc
 endif
 
 # Add compat file for Linux session keyrings.

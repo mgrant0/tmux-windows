@@ -28,7 +28,7 @@
 #include <string.h>
 
 #include "compat.h"
-#include "win32-internal.h"
+#include "internal.h"
 
 #ifndef ACCESS_ALLOWED_CALLBACK_ACE_TYPE
 #define ACCESS_ALLOWED_CALLBACK_ACE_TYPE 0x9

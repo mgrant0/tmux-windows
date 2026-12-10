@@ -28,7 +28,7 @@
 #include <tlhelp32.h>
 
 #include "compat.h"
-#include "win32-internal.h"
+#include "internal.h"
 
 /*
  * Processes and signals for native Windows: starting a program with its

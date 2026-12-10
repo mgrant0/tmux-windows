@@ -15,7 +15,7 @@
  */
 
 /*
- * Test of compat/win32-tty.c on Windows: a client's console used by the
+ * Test of win32/tty.c on Windows: a client's console used by the
  * server, the way tmux does it.
  *
  *	tty-test		the server: starts the client in a pseudo

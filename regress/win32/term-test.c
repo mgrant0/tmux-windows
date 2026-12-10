@@ -1,11 +1,11 @@
 /*
- * Test for compat/win32-term.c against the real ncurses (6.4 or later, for
+ * Test for win32/term.c against the real ncurses (6.4 or later, for
  * tiparm_s). Run on a Unix machine:
  *
  *   R="-Dsetupterm=w_setupterm -Ddel_curterm=w_del_curterm"
  *   R="$R -Dtigetstr=w_tigetstr -Dtigetnum=w_tigetnum"
  *   R="$R -Dtigetflag=w_tigetflag -Dtiparm_s=w_tiparm_s -Dcur_term=w_cur_term"
- *   cc $R -c compat/win32-term.c -o win32-term.o
+ *   cc $R -c win32/term.c -o win32-term.o
  *   cc -o term-test regress/win32/term-test.c win32-term.o -lncurses
  *   ./term-test xterm-256color tmux-256color screen-256color linux vt100
  *
@@ -174,7 +174,7 @@ main(int argc, char **argv)
 		return (2);
 	}
 	if ((f = popen("sed -n 's/^\t{ \"\\([^\"]*\\)\".*/\\1/p' "
-	    "compat/win32-term.c", "r")) == NULL)
+	    "win32/term.c", "r")) == NULL)
 		return (2);
 	n = 0;
 	while (fgets(name, sizeof name, f) != NULL) {
