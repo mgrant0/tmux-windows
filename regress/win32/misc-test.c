@@ -281,7 +281,8 @@ main(__unused int argc, char **argv)
 
 	CHECK(gmtime_r(&t, &tm) == &tm && tm.tm_year == 70 && tm.tm_mday == 1,
 	    "gmtime_r");
-	t = 86400 * 365;
+	/* Noon on 1 January 1971 UTC is 1971 in every time zone. */
+	t = 86400 * 365 + 43200;
 	CHECK(localtime_r(&t, &tm) == &tm && tm.tm_year == 71, "localtime_r");
 	CHECK(ctime_r(&t, buf) == buf && strlen(buf) == 25 && buf[24] == '\n',
 	    "ctime_r");
