@@ -146,6 +146,7 @@ AM_CONDITIONAL(IS_SUNCC, test "x$found_suncc" = xyes)
 # holds stand-ins for the system headers that do not exist.
 case "$host_os" in
 	*mingw*)
+		found_win32=yes
 		win32_include=-I`cd "$srcdir" && pwd`/win32/include
 		# Windows 10 version 1903 is the oldest with all that is used
 		# (AF_UNIX sockets, pseudo consoles, UTF-8 as the code page).
@@ -1025,9 +1026,9 @@ AC_CHECK_DECL(
 	[#include <fcntl.h>]
 )
 
-# Look for /proc/$$.
+# Look for /proc/$$ (native Windows has none, whatever the build machine has).
 AC_MSG_CHECKING(for /proc/\$\$)
-if test -d /proc/$$; then
+if test "x$found_win32" != xyes && test -d /proc/$$; then
 	AC_DEFINE(HAVE_PROC_PID)
 	AC_MSG_RESULT(yes)
 else
