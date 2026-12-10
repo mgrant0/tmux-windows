@@ -86,4 +86,4 @@ jobs:
         shell: pwsh
         run: |
           cmd /c ver
-          ./regress/win32/run.ps1 out
+          ./win32/regress/run.ps1 out

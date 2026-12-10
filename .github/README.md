@@ -6,12 +6,13 @@ run cmd.exe, PowerShell, Git's bash or any other console program, and
 sessions keep running when you detach or your SSH connection drops.
 
 This is tmux's own code, following tmux's `master`, with a layer under it in
-[`win32/`](../win32) that gives tmux the POSIX calls it uses. tmux's own files
+[`win32/`](../win32) that gives tmux the POSIX calls it uses (the layer is
+in `win32/compat`, its tests in `win32/regress`). tmux's own files
 are almost untouched: the four places that start a process call the layer
 instead of `fork()`, and five places ask whether a path is absolute instead
 of looking for a leading `/`.
 
-![tmux on Windows: cmd.exe, PowerShell and bash in one window](tmux-on-windows.gif)
+![tmux on Windows: cmd.exe, PowerShell and bash in one window](../win32/tmux-on-windows.gif)
 
 ## Install
 
@@ -73,7 +74,7 @@ checked out with `git -c core.autocrlf=false clone`:
 
 ## Tests
 
-    powershell -ExecutionPolicy Bypass -File regress\win32\run.ps1 build-x86_64
+    powershell -ExecutionPolicy Bypass -File win32\regress\run.ps1 build-x86_64
 
 runs the tests of the layer and five scripts that drive `tmux.exe` end to
 end. GitHub Actions runs them for every change (`windows.yml`). tmux's own

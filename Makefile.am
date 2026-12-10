@@ -250,13 +250,14 @@ endif
 # Add the POSIX layer for native Windows.
 if IS_WIN32
 nodist_tmux_SOURCES += \
-	win32/fd.c \
-	win32/file.c \
-	win32/misc.c \
-	win32/path.c \
-	win32/proc.c \
-	win32/term.c \
-	win32/tty.c
+	win32/compat/fd.c \
+	win32/compat/file.c \
+	win32/compat/fnmatch.c \
+	win32/compat/misc.c \
+	win32/compat/path.c \
+	win32/compat/proc.c \
+	win32/compat/term.c \
+	win32/compat/tty.c
 # The manifest, which makes UTF-8 the code page of the process.
 LDADD += win32/win32-res.$(OBJEXT)
 win32/win32-res.$(OBJEXT): win32/win32.rc win32/win32.manifest

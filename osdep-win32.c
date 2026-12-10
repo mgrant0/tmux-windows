@@ -32,7 +32,7 @@
  * Native Windows. Besides the usual three functions, this has what stands
  * in for fork() in the four places tmux forks: each starts the program the
  * child would have become and returns its process ID to code that then
- * carries on as the parent. See win32/win32.h and win32/proc.c.
+ * carries on as the parent. See win32/compat/win32.h and win32/compat/proc.c.
  */
 
 /* When a process was created, or 0 if it may not be asked. */
@@ -227,7 +227,7 @@ osdep_event_init(void)
 {
 	/*
 	 * There is one terminal, the console, and it is described inside
-	 * tmux (win32/term.c); give it the name whose features it has.
+	 * tmux (win32/compat/term.c); give it the name whose features it has.
 	 */
 	if (getenv("TERM") == NULL)
 		setenv("TERM", "xterm-256color", 1);

@@ -17,7 +17,7 @@
 #
 #	tmux.exe		stripped, ready to copy anywhere
 #	tmux-debug.exe		the same with its symbols
-#	*-test.exe		the tests of the Windows layer (regress/win32)
+#	*-test.exe		the tests of the Windows layer (win32/regress)
 #	licences/		the licence of tmux and of each library in it
 #	VERSIONS		what it was built from
 #
@@ -134,23 +134,26 @@ cp tmux.exe "$out/tmux-debug.exe"
 
 # The tests of the layer, built with the same flags against the same objects.
 mkvar() { printf '$(info %s)\npv:;@:\n' "$1" | make -s -f Makefile -f - pv; }
-flags="$(mkvar '$(DEFS) $(DEFAULT_INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS)') -I$src/compat -I$src/win32"
+flags="$(mkvar '$(DEFS) $(DEFAULT_INCLUDES) $(AM_CPPFLAGS) $(CPPFLAGS)') -I$src/compat -I$src/win32/compat"
 flags="$flags -ffile-prefix-map=$src/= -ffile-prefix-map=$out/="
 libs=$(mkvar '$(LDFLAGS) $(LIBS)')
 # The layer and what configure took from compat/ (LIBOBJS), not tmux itself,
 # compiled again without link-time optimisation so the tests link plainly.
 mkdir -p "$out/test-obj"
 objs=
-for c in "$src"/win32/*.c $(mkvar '$(LIBOBJS)' | tr ' ' '\n' |
+for c in "$src"/win32/compat/*.c $(mkvar '$(LIBOBJS)' | tr ' ' '\n' |
     sed -n "s|^.*}\\(.*\\)\\\$U\\.o\$|$src/compat/\\1.c|p; s|^compat/\\(.*\\)\\.o\$|$src/compat/\\1.c|p"); do
-	o=$out/test-obj/$(basename "$(dirname "$c")")-$(basename "$c" .c).o
+	case "$c" in
+	"$src"/win32/*)	o=$out/test-obj/win32-$(basename "$c" .c).o ;;
+	*)		o=$out/test-obj/compat-$(basename "$c" .c).o ;;
+	esac
 	eval "\"$host-clang\" $flags -O1 -Wno-incompatible-function-pointer-types" \
 	    "-c -o \"$o\" \"$c\""
 	objs="$objs $o"
 done
 "$host-windres" -I"$src/win32" -o "$out/test-obj/res.o" "$src/win32/win32.rc"
 objs="$objs $out/test-obj/res.o"
-for t in "$src"/regress/win32/*-test.c; do
+for t in "$src"/win32/regress/*-test.c; do
 	grep -q win-test.h "$t" || continue
 	n=$(basename "$t" .c)
 	# The flags have make's quoting (-DPACKAGE_STRING=\"tmux x\"): eval.
