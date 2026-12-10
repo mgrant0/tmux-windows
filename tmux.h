@@ -1,4 +1,4 @@
-/* $OpenBSD: tmux.h,v 1.1518 2026/12/08 15:32:02 nicm Exp $ */
+/* $OpenBSD: tmux.h,v 1.1523 2026/12/09 18:27:45 nicm Exp $ */
 
 /*
  * Copyright (c) 2007 Nicholas Marriott <nicholas.marriott@gmail.com>
@@ -773,6 +773,13 @@ enum tty_code_code {
 #define MOUSE_PARAM_UTF8_MAX 0x7ff
 #define MOUSE_PARAM_BTN_OFF 0x20
 #define MOUSE_PARAM_POS_OFF 0x21
+
+/* An inclusive range of Unicode codepoints. */
+struct utf8_range {
+	int	first;
+	int	last;
+};
+#define UTF8_IN_RANGES(wc, table) utf8_in_ranges((wc), (table), nitems(table))
 
 /* A single UTF-8 character. */
 typedef u_int utf8_char;
@@ -2154,8 +2161,11 @@ enum cmd_retval {
 	CMD_RETURN_ERROR = -1,
 	CMD_RETURN_NORMAL = 0,
 	CMD_RETURN_WAIT,
+	CMD_RETURN_WAIT_DEFER,
 	CMD_RETURN_STOP
 };
+#define CMD_RETURN_IS_WAIT(r) \
+	((r) == CMD_RETURN_WAIT || (r) == CMD_RETURN_WAIT_DEFER)
 
 /* Command parse result. */
 enum cmd_parse_status {
@@ -2330,6 +2340,7 @@ typedef void (*prompt_free_cb)(void *);
 
 /* Prompt create data. */
 struct prompt_create_data {
+	struct client		*c;
 	struct cmd_find_state	*fs;
 	const char		*prompt;
 	const char		*input;
@@ -2347,6 +2358,7 @@ struct prompt_create_data {
 	int			 cmode;
 	int			 command_cmode;
 	const char		*message_format;
+	const char		*completion_format;
 	int			 keys;
 	const char		*word_separators;
 
@@ -4308,6 +4320,7 @@ void		 session_theme_changed(struct session *);
 void		 session_update_history(struct session *);
 
 /* utf8.c */
+int		 utf8_in_ranges(int, const struct utf8_range *, u_int);
 enum utf8_state	 utf8_towc(const struct utf8_data *, int *);
 enum utf8_state	 utf8_fromwc(int wc, struct utf8_data *);
 int		 utf8_has_whitespace(const struct utf8_data *);
@@ -4322,6 +4335,7 @@ void		 utf8_copy(struct utf8_data *, const struct utf8_data *);
 enum utf8_state	 utf8_open(struct utf8_data *, u_char);
 enum utf8_state	 utf8_append(struct utf8_data *, u_char);
 int		 utf8_isvalid(const char *);
+int		 utf8_ambiguous_is_wide(void);
 size_t		 utf8_strvis(char *, const char *, size_t, int);
 size_t		 utf8_stravis(char **, const char *, int);
 size_t		 utf8_stravisx(char **, const char *, size_t, int);
