@@ -35,6 +35,83 @@
 
 #include "win-test.h"
 
+/* In the layer (win32/tty.c); see win32/internal.h. */
+struct win32_late_reply {
+	DWORD	asked;
+	int	da1;
+};
+size_t	win32_tty_late_reply(struct win32_late_reply *, char *, size_t, DWORD,
+	    DWORD);
+
+/* Run one buffer through the filter; is what is left what is wanted? */
+static int
+late(struct win32_late_reply *lr, const char *in, const char *want,
+    DWORD now, DWORD asked)
+{
+	char	buf[256];
+	size_t	n, len = strlen(in);
+
+	memcpy(buf, in, len);
+	n = win32_tty_late_reply(lr, buf, len, now, asked);
+	return (n == strlen(want) && memcmp(buf, want, n) == 0);
+}
+
+/*
+ * The console host answers DA1 itself but passes XTVERSION and (on older
+ * Windows) DECRQM on, so their replies can come after DA1's: those are left
+ * out, and nothing else is.
+ */
+static void
+late_replies(void)
+{
+	struct win32_late_reply	lr;
+
+	memset(&lr, 0, sizeof lr);
+	CHECK(late(&lr, "\033[?61;4c\033P>|tmux 3.8\033\\",
+	    "\033[?61;4c\033P>|tmux 3.8\033\\", 1100, 0),
+	    "nothing is left out when DA1 was not asked");
+	memset(&lr, 0, sizeof lr);
+	CHECK(late(&lr, "\033P>|tmux 3.8\033\\\033[?61;4c",
+	    "\033P>|tmux 3.8\033\\\033[?61;4c", 1100, 1000),
+	    "a reply before DA1's is kept");
+	memset(&lr, 0, sizeof lr);
+	CHECK(late(&lr, "x\033[?61;4c\033P>|tmux 3.8\033\\y",
+	    "x\033[?61;4cy", 1100, 1000),
+	    "a version reply after DA1's is left out, keys around it kept");
+	memset(&lr, 0, sizeof lr);
+	CHECK(late(&lr, "\033[>0;10;1c\033[?1;0c", "\033[>0;10;1c\033[?1;0c",
+	    1100, 1000) && late(&lr, "\033[?2026;2$y", "", 1200, 1000),
+	    "a mode reply in the read after DA1's is left out");
+	CHECK(late(&lr, "\033[?2026;2$y", "\033[?2026;2$y", 3100, 3000),
+	    "a new question waits for its own DA1 reply");
+	memset(&lr, 0, sizeof lr);
+	CHECK(late(&lr, "\033[?2026;2$y\033[?1;0c\033P>|x 1\033\\",
+	    "\033[?2026;2$y\033[?1;0c", 1100, 1000),
+	    "a reply before DA1's is kept, one after it left out");
+	memset(&lr, 0, sizeof lr);
+	CHECK(late(&lr, "\033[?1;0c\033[?2026;2$y\033P>|t 1\033\\k",
+	    "\033[?1;0ck", 1100, 1000), "two late replies are both left out");
+	memset(&lr, 0, sizeof lr);
+	CHECK(late(&lr, "\033[?1;0c\033P>|tmux", "\033[?1;0c\033P>|tmux",
+	    1100, 1000), "a reply that is not whole is kept");
+	memset(&lr, 0, sizeof lr);
+	CHECK(late(&lr, "\033[?1;0c\033P>|tmux 3.8\033\\",
+	    "\033[?1;0c\033P>|tmux 3.8\033\\", 7000, 1000),
+	    "nothing is left out more than five seconds after the question");
+	memset(&lr, 0, sizeof lr);
+	CHECK(late(&lr, "\033[?1;0cab\033[?2026$p\033[?;1$y\033",
+	    "\033[?1;0cab\033[?2026$p\033[?;1$y\033", 1100, 1000),
+	    "keys and what only looks a bit like a reply are kept");
+	memset(&lr, 0, sizeof lr);
+	CHECK(late(&lr, "\033[?1;0c\033[?2026;2$y", "\033[?1;0c", 1000, 1000) &&
+	    late(&lr, "\033P>|tmux 3.8\033\\", "", 999, 1000),
+	    "replies in the same millisecond as the question are left out");
+	memset(&lr, 0, sizeof lr);
+	CHECK(late(&lr, "\033[?1;0c\033P>|tmux 3.8\033\\",
+	    "\033[?1;0c", 100, 0xffffff01u),
+	    "the tick count's wrap-around does not matter");
+}
+
 static ssize_t
 send_with(int s, const char *data, size_t len, int fd)
 {
@@ -329,6 +406,7 @@ main(int argc, char **argv)
 	setvbuf(stdout, NULL, _IONBF, 0);
 	if (argc == 3 && strcmp(argv[1], "client") == 0)
 		return (client(argv[2]));
+	late_replies();
 
 	strlcpy(dir, test_dir("tty"), sizeof dir);
 	CHECK(mkdir(dir, 0700) == 0, "mkdir %s", dir);

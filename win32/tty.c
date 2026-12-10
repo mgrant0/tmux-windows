@@ -325,6 +325,8 @@ static struct {
 	int			 vt;
 	DWORD			 saved_out;
 	int			 closed;	/* put back: leave it so */
+
+	volatile LONG		 asked;		/* when DA1 was asked */
 } win32_console;
 
 /* Our own view of the terminal part of a connection's shared memory. */
@@ -537,6 +539,111 @@ win32_console_log_key(const KEY_EVENT_RECORD *key)
 		    key->wVirtualScanCode, key->dwControlKeyState);
 }
 
+/*
+ * The console host answers the primary device attributes request (DA1)
+ * itself but passes some other requests on to the terminal it runs in: the
+ * terminal version (XTVERSION) and, on older Windows, whether a mode is set
+ * (DECRQM). Their replies then come after DA1's. tmux asks DA1 last and
+ * takes its reply to mean that nothing else is coming, so it would take a
+ * late reply for keys and type it into the pane. Take out replies of those
+ * two kinds that come whole, after DA1's, within a few seconds of it being
+ * asked. A reply split between two reads of the console is left alone (it
+ * then reaches tmux as it would without this); the console host has been
+ * seen to put each reply in one read.
+ */
+static size_t
+win32_tty_reply_length(const char *p, const char *end)
+{
+	const char	*q, *stop;
+
+	if (end - p < 4 || p[0] != '\033')
+		return (0);
+	if (p[1] == 'P' && p[2] == '>' && p[3] == '|') {
+		/* XTVERSION: ESC P > | name and version ESC \ */
+		stop = memmem(p + 4, end - (p + 4), "\033\\", 2);
+		if (stop == NULL || stop - p > 256)
+			return (0);
+		return (stop + 2 - p);
+	}
+	if (p[1] == '[' && p[2] == '?') {
+		/* DECRQM: ESC [ ? mode ; value $ y */
+		for (q = p + 3; q != end && *q >= '0' && *q <= '9'; q++)
+			/* nothing */;
+		if (q == p + 3 || q == end || *q++ != ';')
+			return (0);
+		if (q == end || *q < '0' || *q > '9')
+			return (0);
+		while (q != end && *q >= '0' && *q <= '9')
+			q++;
+		if (end - q < 2 || q[0] != '$' || q[1] != 'y')
+			return (0);
+		return (q + 2 - p);
+	}
+	return (0);
+}
+
+size_t
+win32_tty_late_reply(struct win32_late_reply *lr, char *buf, size_t len,
+    DWORD now, DWORD asked)
+{
+	char	*p, *end = buf + len;
+	size_t	 n;
+	LONG	 since = (LONG)(now - asked);
+
+	/* The reply can come in the same millisecond as the question. */
+	if (asked == 0 || since < -1000 || since > 5000)
+		return (len);
+	if (asked != lr->asked) {
+		lr->asked = asked;
+		lr->da1 = 0;
+	}
+
+	p = buf;
+	if (!lr->da1) {
+		/* DA1: ESC [ ? then digits and semicolons then c. */
+		while ((p = memmem(p, end - p, "\033[?", 3)) != NULL) {
+			p += 3;
+			while (p != end && ((*p >= '0' && *p <= '9') || *p == ';'))
+				p++;
+			if (p != end && *p == 'c') {
+				lr->da1 = 1;
+				p++;
+				break;
+			}
+		}
+		if (!lr->da1)
+			return (len);
+	}
+
+	while ((p = memchr(p, '\033', end - p)) != NULL) {
+		if ((n = win32_tty_reply_length(p, end)) == 0) {
+			p++;
+			continue;
+		}
+		memmove(p, p + n, end - (p + n));
+		end -= n;
+	}
+	return (end - buf);
+}
+
+/* Send what was read from the console to the server. */
+static int
+win32_console_send(char *buf, size_t len)
+{
+	static struct win32_late_reply	lr;
+	size_t				n;
+
+	n = win32_tty_late_reply(&lr, buf, len, GetTickCount(),
+	    (DWORD)win32_load(&win32_console.asked));
+	if (n != len) {
+		win32_log("console: late terminal reply left out (%u bytes)",
+		    (u_int)(len - n));
+	}
+	if (n == 0)
+		return (0);
+	return (win32_fd_send_all(win32_console.inner, buf, n));
+}
+
 static DWORD WINAPI
 win32_console_reader(__unused void *arg)
 {
@@ -586,8 +693,7 @@ win32_console_reader(__unused void *arg)
 				repeat = 1;
 			while (repeat-- != 0) {
 				if (len + 4 > sizeof buf) {
-					if (win32_fd_send_all(
-					    win32_console.inner, buf, len) != 0)
+					if (win32_console_send(buf, len) != 0)
 						return (0);
 					len = 0;
 				}
@@ -597,8 +703,7 @@ win32_console_reader(__unused void *arg)
 		/* How much, never what: it may be a password. */
 		win32_log("console: %lu input records, %u bytes", n,
 		    (u_int)len);
-		if (len != 0 &&
-		    win32_fd_send_all(win32_console.inner, buf, len) != 0) {
+		if (len != 0 && win32_console_send(buf, len) != 0) {
 			win32_log("console: send failed, error %d",
 			    WSAGetLastError());
 			break;
@@ -621,6 +726,7 @@ win32_console_writer(__unused void *arg)
 	char			buf[16384];
 	u_long			left;
 	LONG			sequence, seen = 0;
+	DWORD			tick;
 	int			n;
 
 	memset(&utf8, 0, sizeof utf8);
@@ -651,6 +757,12 @@ win32_console_writer(__unused void *arg)
 
 		if (!win32_console.vt)
 			win32_console_output();
+		if (memmem(buf, n, "\033[c", 3) != NULL) {
+			/* DA1 is asked. Never 0, which is "not asked". */
+			tick = GetTickCount();
+			InterlockedExchange(&win32_console.asked,
+			    (LONG)(tick != 0 ? tick : 1));
+		}
 		win32_console_write(win32_console.out, &utf8, buf, n);
 		if (ioctlsocket(win32_console.inner, FIONREAD, &left) != 0 ||
 		    left == 0)

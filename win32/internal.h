@@ -119,6 +119,13 @@ void		 win32_file_lock_inherit(HANDLE);
 HANDLE		 win32_file_lock_handle(void);
 
 /* win32-tty.c */
+/* What win32_tty_late_reply() has seen of the replies to one question. */
+struct win32_late_reply {
+	DWORD	asked;
+	int	da1;
+};
+size_t		 win32_tty_late_reply(struct win32_late_reply *, char *,
+		     size_t, DWORD, DWORD);
 struct win32_fd	*win32_tty_open_console(void);
 int		 win32_tty_attach(struct win32_fd *, HANDLE);
 int		 win32_tty_share(struct win32_fd *, HANDLE);
