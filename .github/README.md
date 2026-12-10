@@ -1,101 +1,100 @@
-# Welcome to tmux!
+# tmux for Windows
 
-tmux is a terminal multiplexer: it enables a number of terminals to be created,
-accessed, and controlled from a single screen. tmux may be detached from a
-screen and continue running in the background, then later reattached.
+[tmux](https://github.com/tmux/tmux), the terminal multiplexer, built as a
+native Windows program: one `tmux.exe`, with no Cygwin, MSYS2 or WSL. Panes
+run cmd.exe, PowerShell, Git's bash or any other console program, and
+sessions keep running when you detach or your SSH connection drops.
 
-This release runs on OpenBSD, FreeBSD, NetBSD, Linux, macOS and Solaris.
+This is tmux's own code, following tmux's `master`, with a layer under it in
+[`win32/`](../win32) that gives tmux the POSIX calls it uses. tmux's own files
+are almost untouched: the four places that start a process call the layer
+instead of `fork()`, and five places ask whether a path is absolute instead
+of looking for a leading `/`.
 
-## Dependencies
+![tmux on Windows: cmd.exe, PowerShell and bash in one window](tmux-on-windows.gif)
 
-tmux depends on [libevent](https://libevent.org) 2.x, available from [this
-page](https://github.com/libevent/libevent/releases/latest).
+## Install
 
-It also depends on [ncurses](https://www.gnu.org/software/ncurses/), available
-from [this page](https://invisible-mirror.net/archives/ncurses/).
+Download the zip for your machine (x64 or Arm64) from
+[Releases](https://github.com/adios-404/tmux-windows/releases), unzip it and
+put `tmux.exe` somewhere on your `PATH`. It needs Windows 10 version 1903 or
+later; every change is tested on Windows Server 2022 and 2025 (x64) and
+Windows 11 (Arm64).
 
-To build tmux, a C compiler (for example gcc or clang), make, pkg-config and a
-suitable yacc (yacc or bison) are needed.
+Then run `tmux` in cmd, PowerShell or Windows Terminal, or over SSH to a
+Windows machine.
 
-## Installation
+- The configuration file is `%USERPROFILE%\.tmux.conf` (or
+  `%USERPROFILE%\.config\tmux\tmux.conf`). A configuration for all users can
+  go in an `etc` folder beside `tmux.exe`.
+- New panes run cmd.exe. For another shell, for example:
+  `set -g default-shell "C:/Program Files/PowerShell/7/pwsh.exe"`. Windows
+  paths work wherever tmux takes a path.
+- tmux's server for each user is reached through a socket in `%TEMP%`; only
+  the same Windows user can connect to it.
 
-### Binary packages
+## Compared with other ways to run tmux on Windows
 
-Some platforms provide binary packages for tmux, although these are sometimes
-out of date. Examples are listed on
-[this page](https://github.com/tmux/tmux/wiki/Installing).
+- **WSL**: tmux there runs Linux programs. Use it for Linux work; this is for
+  Windows programs.
+- **Cygwin and MSYS2** have tmux packages (Cygwin's is tmux 3.3a). They need
+  that environment installed, run under x64 emulation on Arm64 Windows, and
+  give tmux Unix paths. On the same machine, a new window takes about 40 ms
+  here and 80 to 95 ms with theirs.
 
-### From release tarball
+## Differences from tmux on Unix
 
-To build and install tmux from a release tarball, use:
+- Images (sixel and the kitty protocol) are not built in.
+- tmux's terminal descriptions are built in, since Windows has no terminfo
+  database.
+- Between each pane's program and tmux sits the Windows console host, which
+  keeps its own screen; a few things (for example, how text is reflowed when
+  a pane is resized) are done its way.
 
-~~~bash
-./configure && make
-sudo make install
-~~~
+Problems with the Windows build go to this repository's
+[issues](https://github.com/adios-404/tmux-windows/issues), not to tmux's.
 
-tmux can use the utempter library to update utmp(5), if it is installed - run
-configure with `--enable-utempter` to enable this.
+## Building
 
-For more detailed instructions on building and installing tmux, see
-[this page](https://github.com/tmux/tmux/wiki/Installing).
+On Linux or macOS, with [llvm-mingw](https://github.com/mstorsjo/llvm-mingw)
+(a UCRT build) on your `PATH`:
 
-### From version control
+    win32/build.sh x86_64      # or aarch64
 
-To get and build the latest from version control - note that this requires
-`autoconf`, `automake` and `pkg-config`:
+It fetches libevent and a few MSYS2 library packages (checking each against
+its SHA-256) and leaves `tmux.exe`, the tests and the licences in
+`build-x86_64`.
 
-~~~bash
-git clone https://github.com/tmux/tmux.git
-cd tmux
-sh autogen.sh
-./configure && make
-~~~
+On Windows itself, in MSYS2's CLANG64 or CLANGARM64 shell, with the source
+checked out with `git -c core.autocrlf=false clone`:
 
-## Contributing
+    pacman -S $MINGW_PACKAGE_PREFIX-{clang,libevent,libsystre,libutf8proc,pkgconf} autoconf automake make bison
+    sh autogen.sh && ./configure --enable-utf8proc --enable-static && make
 
-Bug reports, feature suggestions and especially code contributions are most
-welcome. Please send by email to:
+## Tests
 
-tmux-users@googlegroups.com
+    powershell -ExecutionPolicy Bypass -File regress\win32\run.ps1 build-x86_64
 
-Or open a GitHub issue or pull request. **Please read [this
-document](CONTRIBUTING.md) before opening an issue.**
+runs the tests of the layer and five scripts that drive `tmux.exe` end to
+end. GitHub Actions runs them for every change (`windows.yml`). tmux's own
+`regress` suite also runs under Git's `sh`: 199 of its 385 tests pass; most of
+the others compare a pane's screen cell by cell and meet the console host, or
+need Unix tools.
 
-There is [a list of suggestions for contributions](https://github.com/tmux/tmux/wiki/Contributing).
-Please feel free to ask on the mailing list if you're thinking of working on something or need
-further information.
+## How it follows tmux
 
-## Documentation
+`main` is tmux's `master` with the Windows layer. Every week a workflow
+(`sync.yml`) merges tmux's `master`, builds it and runs the tests before `main`
+moves; a merge that conflicts or fails opens an issue instead. Preview builds
+of `main` are published weekly (`release.yml`), and releases follow tmux's.
 
-For documentation on using tmux, see the tmux.1 manpage. View it from the
-source tree with:
+## Security
 
-~~~bash
-nroff -mdoc tmux.1|less
-~~~
+Please report security problems privately, with "Report a vulnerability" on
+this repository's Security tab.
 
-A small example configuration is in `example_tmux.conf`.
+## Licence
 
-And a bash(1) completion file at:
-
-https://github.com/scop/bash-completion/blob/main/completions-core/tmux.bash
-
-For debugging, run tmux with `-v` or `-vv` to generate server and client log
-files in the current directory.
-
-## Support
-
-The tmux mailing list for general discussion and bug reports is:
-
-https://groups.google.com/forum/#!forum/tmux-users
-
-Subscribe by sending an email to:
-
-tmux-users+subscribe@googlegroups.com
-
-## Merchandise
-
-tmux merchandise is available from
-[Commit Goods](https://commitgoods.com/collections/tmux?utm_source=github&utm_medium=referral) -
-purchases help support the tmux project.
+ISC, as tmux. Each zip has the licences of the libraries in `tmux.exe`:
+libevent, utf8proc, TRE, libsystre, libintl and libiconv (the last two are
+LGPL; their source is in [MSYS2's packages](https://github.com/msys2/MINGW-packages)).

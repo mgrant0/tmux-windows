@@ -1,0 +1,88 @@
+name: windows
+
+# Build tmux.exe for x64 and Arm64 with llvm-mingw on Linux, then run the
+# tests of the Windows layer and the end-to-end scripts on Windows Server
+# 2022, Windows Server 2025 and Windows 11 on Arm64.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: what to build (a branch, tag or commit)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  LLVM_MINGW: "20261202"
+  LLVM_MINGW_SHA256: a6e2251b0e80035795726afe6b8f5be7c095826ff28434188ce18c4b82f0802b
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        arch: [x86_64, aarch64]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q autoconf automake bison pkg-config zstd
+          name=llvm-mingw-$LLVM_MINGW-ucrt-ubuntu-22.04-x86_64
+          curl -sSLf --retry 3 -o /tmp/$name.tar.xz \
+              https://github.com/mstorsjo/llvm-mingw/releases/download/$LLVM_MINGW/$name.tar.xz
+          echo "$LLVM_MINGW_SHA256  /tmp/$name.tar.xz" | sha256sum -c -
+          tar -xf /tmp/$name.tar.xz -C /opt
+          echo "/opt/$name/bin" >>"$GITHUB_PATH"
+      - name: Build
+        run: JOBS=4 win32/build.sh ${{ matrix.arch }} out
+      - name: Show what it was built from
+        run: cat out/VERSIONS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tmux-windows-${{ matrix.arch }}
+          path: |
+            out/tmux.exe
+            out/*-test.exe
+            out/licences/
+            out/VERSIONS
+
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            arch: x86_64
+          - os: windows-2025
+            arch: x86_64
+          - os: windows-11-arm
+            arch: aarch64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: tmux-windows-${{ matrix.arch }}
+          path: out
+      - name: Test
+        shell: pwsh
+        run: |
+          cmd /c ver
+          ./regress/win32/run.ps1 out

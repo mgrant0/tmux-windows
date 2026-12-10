@@ -1,0 +1,104 @@
+name: release
+
+# Publish tmux.exe for x64 and Arm64, each zipped with the licences of
+# everything in it. Run by hand with a version (such as 3.9-1) for a release,
+# or without one, and every week, for a preview build of main. A preview is
+# made only if main has changed since the last one, and only the newest
+# preview is kept. Every build is the one tested by windows.yml in the same
+# run, and its log shows what it was built from.
+
+on:
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: release version, such as 3.9-1 (empty for a preview)
+        type: string
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+      sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          case "$VERSION" in
+          *[!0-9A-Za-z._-]*) echo "a version is letters, digits, dots, - and _" >&2; exit 1 ;;
+          esac
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >>"$GITHUB_OUTPUT"
+          last=$(gh release list --json tagName \
+              -q '[.[] | select(.tagName | startswith("preview-"))][0].tagName' || true)
+          if [ -z "$VERSION" ] && [ -n "$last" ] &&
+              [ "${last##*-}" = "$(git rev-parse --short=8 HEAD)" ]; then
+            echo "main has not changed since $last"
+            echo "go=no" >>"$GITHUB_OUTPUT"
+          else
+            echo "go=yes" >>"$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: check
+    if: needs.check.outputs.go == 'yes'
+    uses: ./.github/workflows/windows.yml
+    with:
+      ref: ${{ needs.check.outputs.sha }}
+
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ needs.check.outputs.sha }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: tmux-windows-*
+      - name: Zip and publish
+        run: |
+          short=$(echo "$SHA" | cut -c1-8)
+          if [ -n "$VERSION" ]; then
+            name=tmux-$VERSION
+            tag=$VERSION
+            pre=
+          else
+            name=tmux-preview-$(date -u +%Y%m%d)-$short
+            tag=preview-$(date -u +%Y%m%d)-$short
+            pre=--prerelease
+          fi
+          for a in x86_64:x64 aarch64:arm64; do
+            d=tmux-windows-${a%%:*}
+            mkdir -p "zip/$name-windows-${a##*:}"
+            cp -r "$d/tmux.exe" "$d/licences" "$d/VERSIONS" "zip/$name-windows-${a##*:}/"
+            (cd zip && zip -q -r "../$name-windows-${a##*:}.zip" "$name-windows-${a##*:}")
+          done
+          printf 'tmux for Windows, built from %s.\n\nUnzip and run tmux.exe (Windows 10 version 1903 or later). x64 and Arm64. The build log is %s.\n' \
+              "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$SHA" \
+              "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >notes.md
+          # shellcheck disable=SC2086
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$SHA" \
+              --title "$name" --notes-file notes.md $pre ./*.zip
+          if [ -z "$VERSION" ]; then
+            gh release list -R "$GITHUB_REPOSITORY" --json tagName \
+                -q '.[] | select(.tagName | startswith("preview-")) | .tagName' | tail -n +2 |
+            while read -r old; do
+              gh release delete "$old" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag
+            done
+          fi

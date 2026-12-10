@@ -1,0 +1,113 @@
+name: sync
+
+# Once a week, merge tmux's master into main. The merge is built and tested
+# on Windows (windows.yml) before main moves; if it does not merge cleanly
+# or the tests fail, an issue says so and main stays where it was.
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: sync
+
+jobs:
+  merge:
+    runs-on: ubuntu-24.04
+    outputs:
+      merged: ${{ steps.merge.outputs.merged }}
+      upstream: ${{ steps.merge.outputs.upstream }}
+      sha: ${{ steps.merge.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+          fetch-depth: 0
+      - id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # .gitattributes keeps our README on a merge.
+          git config merge.ours.driver true
+          git fetch -q https://github.com/tmux/tmux master
+          up=$(git rev-parse --short=12 FETCH_HEAD)
+          echo "upstream=$up" >>"$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor FETCH_HEAD HEAD; then
+            echo "main already has tmux $up"
+            echo "merged=no" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # One open issue at a time: comment on it rather than open another.
+          tell() {
+            n=$(gh issue list --state open --label sync --json number -q '.[0].number')
+            if [ -n "$n" ]; then
+              gh issue comment "$n" --body-file body.md
+            else
+              gh label create sync --description "weekly merge of tmux master" 2>/dev/null || true
+              gh issue create --label sync --title "$1" --body-file body.md
+            fi
+          }
+          if ! git merge -q --no-edit -m "Merge tmux master $up." FETCH_HEAD; then
+            files=$(git diff --name-only --diff-filter=U)
+            git merge --abort
+            printf 'tmux master %s does not merge cleanly into main.\n\nFiles in conflict:\n\n%s\n' \
+                "$up" "$(echo "$files" | sed 's/^/- /')" >body.md
+            tell "Merge of tmux master needs a hand"
+            exit 1
+          fi
+          if ! git push -f origin HEAD:refs/heads/sync; then
+            # GITHUB_TOKEN may not push changes to workflow files.
+            printf 'tmux master %s merges cleanly but the merge could not be pushed (does it change .github/workflows?). Merge it by hand.\n' \
+                "$up" >body.md
+            tell "Merge of tmux master needs a hand"
+            exit 1
+          fi
+          echo "sha=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
+          echo "merged=yes" >>"$GITHUB_OUTPUT"
+
+  test:
+    needs: merge
+    if: needs.merge.outputs.merged == 'yes'
+    uses: ./.github/workflows/windows.yml
+    with:
+      ref: ${{ needs.merge.outputs.sha }}
+
+  publish:
+    needs: [merge, test]
+    if: needs.merge.outputs.merged == 'yes'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.merge.outputs.sha }}
+          fetch-depth: 0
+      - name: Move main to the tested merge
+        run: |
+          git fetch -q origin main
+          git merge-base --is-ancestor origin/main HEAD
+          git push origin HEAD:refs/heads/main
+
+  report:
+    needs: [merge, test, publish]
+    if: failure() && needs.merge.result == 'success'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UP: ${{ needs.merge.outputs.upstream }}
+    steps:
+      - run: |
+          body="tmux master $UP merges into main, but the tests or the move of main failed. The merge is on the sync branch; see $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID."
+          n=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --label sync --json number -q '.[0].number')
+          if [ -n "$n" ]; then
+            gh issue comment "$n" -R "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh label create sync -R "$GITHUB_REPOSITORY" --description "weekly merge of tmux master" 2>/dev/null || true
+            gh issue create -R "$GITHUB_REPOSITORY" --label sync --title "Merge of tmux master needs a hand" --body "$body"
+          fi
