@@ -106,9 +106,18 @@ struct winlink;
 #define TMUX_MOUSE 0
 #endif
 
+/* Is this an absolute path? */
+#define PATH_IS_ABSOLUTE(path) (*(path) == '/')
+
 /* Minimum and maximum layout cell size, NOT including border lines. */
 #define PANE_MINIMUM 1
 #define PANE_MAXIMUM 10000
+
+/* On Windows, a path may also start with a drive or be a UNC path. */
+#ifdef _WIN32
+#undef PATH_IS_ABSOLUTE
+#define PATH_IS_ABSOLUTE(path) win32_path_is_absolute(path)
+#endif
 
 /* Minimum and maximum window size. */
 #define WINDOW_MINIMUM PANE_MINIMUM

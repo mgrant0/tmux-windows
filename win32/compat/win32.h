@@ -92,7 +92,7 @@ extern char	**environ;
  * %ProgramData%/tmux/tmux.conf.
  */
 #define _PATH_DEFPATH	"C:/Windows/System32;C:/Windows"
-#define PATH_IS_ABSOLUTE(path) win32_path_is_absolute(path)
+/* tmux.h has PATH_IS_ABSOLUTE call this. */
 int		 win32_path_is_absolute(const char *);
 #define _PATH_VI	"notepad.exe"
 

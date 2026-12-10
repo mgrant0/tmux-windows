@@ -9,8 +9,8 @@ This is tmux's own code, following tmux's `master`, with a layer under it in
 [`win32/`](../win32) that gives tmux the POSIX calls it uses (the layer is
 in `win32/compat`, its tests in `win32/regress`). tmux's own files
 are almost untouched: the four places that start a process call the layer
-instead of `fork()`, and five places ask whether a path is absolute instead
-of looking for a leading `/`.
+instead of `fork()`, and `tmux.h` lets the layer say what an absolute path
+is.
 
 ![tmux on Windows: cmd.exe, PowerShell and bash in one window](../win32/tmux-on-windows.gif)
 
