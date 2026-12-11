@@ -16,14 +16,28 @@ is.
 
 ## Install
 
-Download the zip for your machine (x64 or Arm64) from
-[Releases](https://github.com/adios-404/tmux-windows/releases), unzip it and
-put `tmux.exe` somewhere on your `PATH`. It needs Windows 10 version 1903 or
-later; every change is tested on Windows Server 2022 and 2025 (x64) and
-Windows 11 (Arm64).
+There is no installer: `tmux.exe` is the whole program. Download the zip for
+your machine (x64 or Arm64) from
+[Releases](https://github.com/tmux/tmux-windows/releases) and unzip it. It
+needs Windows 10 version 1903 or later; every change is tested on Windows
+Server 2022 and 2025 (x64) and Windows 11 (Arm64).
 
-Then run `tmux` in cmd, PowerShell or Windows Terminal, or over SSH to a
-Windows machine.
+Put `tmux.exe` in a folder on your `PATH`. A folder of your own needs no
+administrator rights, for example `%LOCALAPPDATA%\Programs\tmux`. In
+PowerShell, in the unzipped folder, this copies it there and adds the folder
+to your `PATH`:
+
+    $d = "$env:LOCALAPPDATA\Programs\tmux"
+    New-Item -ItemType Directory -Force $d | Out-Null
+    Copy-Item tmux.exe $d
+    $p = @([Environment]::GetEnvironmentVariable('Path', 'User') -split ';' | Where-Object { $_ })
+    if ($p -notcontains $d) {
+        [Environment]::SetEnvironmentVariable('Path', (($p + $d) -join ';'), 'User')
+    }
+
+Then run `tmux` in a new cmd, PowerShell or Windows Terminal window, or over
+SSH to a Windows machine. To update, run `tmux kill-server` and replace
+`tmux.exe`.
 
 - The configuration file is `%USERPROFILE%\.tmux.conf` (or
   `%USERPROFILE%\.config\tmux\tmux.conf`). A configuration for all users can
@@ -53,9 +67,12 @@ Windows machine.
   a pane is resized) are done its way.
 
 Problems with the Windows build go to this repository's
-[issues](https://github.com/adios-404/tmux-windows/issues), not to tmux's.
+[issues](https://github.com/tmux/tmux-windows/issues), not to tmux's.
 
 ## Building
+
+No Visual Studio is needed: tmux.exe is built with clang for mingw-w64 and
+uses the C runtime that comes with Windows 10 and later (UCRT).
 
 On Linux or macOS, with [llvm-mingw](https://github.com/mstorsjo/llvm-mingw)
 (a UCRT build) on your `PATH`:
@@ -71,6 +88,28 @@ checked out with `git -c core.autocrlf=false clone`:
 
     pacman -S $MINGW_PACKAGE_PREFIX-{clang,libevent,libsystre,libutf8proc,pkgconf} autoconf automake make bison
     sh autogen.sh && ./configure --enable-utf8proc --enable-static && make
+
+## How the release zips are built
+
+Each release is built by `release.yml` on GitHub's machines, from the commit
+named in its notes, which also link the full build log. It runs
+`win32/build.sh` with llvm-mingw, libevent's release tarball and a few MSYS2
+library packages, each checked against a SHA-256 written in `windows.yml` or
+`win32/build.sh`. The `VERSIONS` file in each zip gives the tmux commit, the
+compiler version and the SHA-256 of each library. The same binaries are
+tested on Windows before they are published.
+
+GitHub also keeps a signed record (an attestation) of where each zip and each
+`tmux.exe` was built, so you can check a download with the
+[GitHub CLI](https://cli.github.com):
+
+    gh attestation verify tmux.exe -R tmux/tmux-windows
+
+## Signing
+
+The zips are not code-signed yet, so Windows may warn that the publisher is
+unknown. If you trust the download, unblock the zip before you unzip it: tick
+"Unblock" in its Properties, or run `Unblock-File` on it in PowerShell.
 
 ## Tests
 
