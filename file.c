@@ -1,4 +1,4 @@
-/* $OpenBSD: file.c,v 1.24 2026/11/23 11:58:10 nicm Exp $ */
+/* $OpenBSD: file.c,v 1.25 2026/12/10 07:58:20 nicm Exp $ */
 
 /*
  * Copyright (c) 2019 Nicholas Marriott <nicholas.marriott@gmail.com>

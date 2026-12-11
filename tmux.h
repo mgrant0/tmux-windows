@@ -1,4 +1,4 @@
-/* $OpenBSD: tmux.h,v 1.1523 2026/12/09 18:27:45 nicm Exp $ */
+/* $OpenBSD: tmux.h,v 1.1525 2026/12/10 12:13:43 nicm Exp $ */
 
 /*
  * Copyright (c) 2007 Nicholas Marriott <nicholas.marriott@gmail.com>
@@ -4350,6 +4350,7 @@ size_t		 utf8_stravis(char **, const char *, int);
 size_t		 utf8_stravisx(char **, const char *, size_t, int);
 char		*utf8_sanitize(const char *);
 size_t		 utf8_strlen(const struct utf8_data *);
+size_t		 utf8_cellwidth(const struct utf8_data *, ssize_t, u_int *);
 u_int		 utf8_strwidth(const struct utf8_data *, ssize_t);
 struct utf8_data *utf8_fromcstr(const char *);
 char		*utf8_tocstr(struct utf8_data *);
