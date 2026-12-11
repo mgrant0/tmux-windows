@@ -5,7 +5,8 @@ name: release
 # or without one, and every week, for a preview build of main. A preview is
 # made only if main has changed since the last one, and only the newest
 # preview is kept. Every build is the one tested by windows.yml in the same
-# run, and its log shows what it was built from.
+# run, and its log shows what it was built from. Each zip and each tmux.exe
+# gets a build provenance attestation, which gh attestation verify checks.
 
 on:
   schedule:
@@ -18,7 +19,7 @@ on:
         required: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release
@@ -63,6 +64,10 @@ jobs:
   publish:
     needs: [check, build]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     env:
       GH_TOKEN: ${{ github.token }}
       SHA: ${{ needs.check.outputs.sha }}
@@ -71,7 +76,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: tmux-windows-*
-      - name: Zip and publish
+      - name: Zip
         run: |
           short=$(echo "$SHA" | cut -c1-8)
           if [ -n "$VERSION" ]; then
@@ -89,12 +94,21 @@ jobs:
             cp -r "$d/tmux.exe" "$d/licences" "$d/VERSIONS" "zip/$name-windows-${a##*:}/"
             (cd zip && zip -q -r "../$name-windows-${a##*:}.zip" "$name-windows-${a##*:}")
           done
-          printf 'tmux for Windows, built from %s.\n\nUnzip and run tmux.exe (Windows 10 version 1903 or later). x64 and Arm64. The build log is %s.\n' \
+          printf 'NAME=%s\nTAG=%s\nPRE=%s\n' "$name" "$tag" "$pre" >>"$GITHUB_ENV"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            *.zip
+            zip/*/tmux.exe
+      - name: Publish
+        run: |
+          printf 'tmux for Windows, built from %s.\n\nUnzip and run tmux.exe (Windows 10 version 1903 or later). x64 and Arm64. The build log is %s.\n\nTo check where a zip or tmux.exe was built: gh attestation verify FILE -R %s\n' \
               "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$SHA" \
-              "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >notes.md
+              "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+              "$GITHUB_REPOSITORY" >notes.md
           # shellcheck disable=SC2086
-          gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$SHA" \
-              --title "$name" --notes-file notes.md $pre ./*.zip
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$SHA" \
+              --title "$NAME" --notes-file notes.md $PRE ./*.zip
           if [ -z "$VERSION" ]; then
             gh release list -R "$GITHUB_REPOSITORY" --json tagName \
                 -q '.[] | select(.tagName | startswith("preview-")) | .tagName' | tail -n +2 |
