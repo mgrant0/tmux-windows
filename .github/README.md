@@ -16,28 +16,36 @@ is.
 
 ## Install
 
-There is no installer: `tmux.exe` is the whole program. Download the zip for
-your machine (x64 or Arm64) from
-[Releases](https://github.com/tmux/tmux-windows/releases) and unzip it. It
-needs Windows 10 version 1903 or later; every change is tested on Windows
-Server 2022 and 2025 (x64) and Windows 11 (Arm64).
+In PowerShell:
 
-Put `tmux.exe` in a folder on your `PATH`. A folder of your own needs no
-administrator rights, for example `%LOCALAPPDATA%\Programs\tmux`. In
-PowerShell, in the unzipped folder, this copies it there and adds the folder
-to your `PATH`:
+    irm https://raw.githubusercontent.com/tmux/tmux-windows/main/win32/install.ps1 | iex
 
-    $d = "$env:LOCALAPPDATA\Programs\tmux"
-    New-Item -ItemType Directory -Force $d | Out-Null
-    Copy-Item tmux.exe $d
-    $p = @([Environment]::GetEnvironmentVariable('Path', 'User') -split ';' | Where-Object { $_ })
-    if ($p -notcontains $d) {
-        [Environment]::SetEnvironmentVariable('Path', (($p + $d) -join ';'), 'User')
-    }
+This downloads the newest release for your machine (x64 or Arm64) from
+[Releases](https://github.com/tmux/tmux-windows/releases), or the newest
+preview build while there are only previews, checks it against the SHA-256
+GitHub has for it, puts `tmux.exe` in `%LOCALAPPDATA%\Programs\tmux` and adds
+that folder to your `PATH`. It needs no administrator rights. Then run `tmux`
+in a new cmd, PowerShell or Windows Terminal window, or over SSH to a Windows
+machine.
 
-Then run `tmux` in a new cmd, PowerShell or Windows Terminal window, or over
-SSH to a Windows machine. To update, run `tmux kill-server` and replace
+Run the same line again to update. A tmux server that is running keeps the
+build it started with until `tmux kill-server`.
+
+The line runs [`win32/install.ps1`](../win32/install.ps1) as it is on `main`.
+To read it first, save it and run the copy, which also takes options
+(`-Version` for one release, `-Dir` for another folder, `-NoPath`,
+`-Uninstall`):
+
+    irm https://raw.githubusercontent.com/tmux/tmux-windows/main/win32/install.ps1 -OutFile install.ps1
+    powershell -ExecutionPolicy Bypass -File install.ps1
+
+Or by hand: there is no installer, `tmux.exe` is the whole program. Download
+the zip for your machine from Releases, unzip it and put `tmux.exe` in a
+folder on your `PATH`. To update, run `tmux kill-server` and replace
 `tmux.exe`.
+
+It needs Windows 10 version 1903 or later; every change is tested on Windows
+Server 2022 and 2025 (x64) and Windows 11 (Arm64).
 
 - The configuration file is `%USERPROFILE%\.tmux.conf` (or
   `%USERPROFILE%\.config\tmux\tmux.conf`). A configuration for all users can
@@ -108,8 +116,10 @@ GitHub also keeps a signed record (an attestation) of where each zip and each
 ## Signing
 
 The zips are not code-signed yet, so Windows may warn that the publisher is
-unknown. If you trust the download, unblock the zip before you unzip it: tick
-"Unblock" in its Properties, or run `Unblock-File` on it in PowerShell.
+unknown when a zip was downloaded with a browser. If you trust the download,
+unblock the zip before you unzip it: tick "Unblock" in its Properties, or run
+`Unblock-File` on it in PowerShell. The install script's download is not
+marked this way.
 
 ## Tests
 

@@ -87,3 +87,28 @@ jobs:
         run: |
           cmd /c ver
           ./win32/regress/run.ps1 out
+      # The install script once more, in each PowerShell, this time with a
+      # download of the newest published build where there is one. Only
+      # these steps get the token, which is for asking GitHub what is
+      # newest.
+      - name: The install script, with a download
+        if: github.repository == 'tmux/tmux-windows'
+        shell: pwsh
+        env:
+          TMUX_INSTALL_TEST_NET: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $env:TMUX_EXE = (Resolve-Path out/tmux.exe).Path
+          $log = Join-Path $env:RUNNER_TEMP install-test.txt
+          ./win32/regress/scripts/install.ps1 *>&1 | Tee-Object $log
+          if (-not (Select-String -Path $log -Pattern '^checks that failed: 0$')) { exit 1 }
+      - name: The same with Windows PowerShell 5.1
+        shell: powershell
+        env:
+          TMUX_INSTALL_TEST_NET: ${{ github.repository == 'tmux/tmux-windows' && '1' || '' }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $env:TMUX_EXE = (Resolve-Path out\tmux.exe).Path
+          $log = Join-Path $env:RUNNER_TEMP install-test-5.txt
+          .\win32\regress\scripts\install.ps1 *>&1 | Tee-Object $log
+          if (-not (Select-String -Path $log -Pattern '^checks that failed: 0$')) { exit 1 }
