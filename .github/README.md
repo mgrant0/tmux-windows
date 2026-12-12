@@ -15,13 +15,26 @@ counts as an absolute path through `tmux.h`.
 
 ## Install
 
-### Step 1. Download the installer
+### Quick install
+
+Run this command in PowerShell.
+
+    irm https://raw.githubusercontent.com/tmux/tmux-windows/main/win32/install.ps1 | iex
+
+This installs the latest regular release, or the latest preview if no
+regular release is available. Run the same command again to update.
+
+### Download and run the installer
+
+Use these steps to read the script before running it or to choose a build.
+
+#### Step 1. Download the installer
 
 In PowerShell, save [`install.ps1`](../win32/install.ps1) to the current folder.
 
     irm https://raw.githubusercontent.com/tmux/tmux-windows/main/win32/install.ps1 -OutFile install.ps1
 
-### Step 2. Run the installer
+#### Step 2. Run the installer
 
 In the same PowerShell window, run **one** of the commands below.
 
