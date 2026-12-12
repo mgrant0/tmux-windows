@@ -79,7 +79,9 @@ Windows Server 2022 and 2025 (x64) and Windows 11 (Arm64).
 - The configuration file is `%USERPROFILE%\.tmux.conf` (or
   `%USERPROFILE%\.config\tmux\tmux.conf`). A configuration for all users can
   go in an `etc` folder beside `tmux.exe`.
-- New panes run `cmd.exe` by default. To use PowerShell 7, for example, use
+- New panes run `cmd.exe` by default. To open Windows PowerShell in a new
+  window from a shell inside tmux, run `tmux new-window powershell`.
+  To make PowerShell 7 the default shell, use
   `set -g default-shell "C:/Program Files/PowerShell/7/pwsh.exe"`. Windows
   paths work wherever tmux takes a path.
 - Each user's tmux server listens on a socket in `%TEMP%`. Only that Windows
