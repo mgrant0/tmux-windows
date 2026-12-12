@@ -82,19 +82,23 @@ Windows Server 2022 and 2025 (x64) and Windows 11 (Arm64).
 - New panes run `cmd.exe` by default. To open Windows PowerShell in a new
   window from a shell inside tmux, run `tmux new-window powershell`.
   To make PowerShell 7 the default shell, use
-  `set -g default-shell "C:/Program Files/PowerShell/7/pwsh.exe"`. Windows
-  paths work wherever tmux takes a path.
+  `set -g default-shell "C:/Program Files/PowerShell/7/pwsh.exe"` in your
+  `.tmux.conf` configuration file. Windows paths work wherever tmux takes a
+  path.
 - Each user's tmux server listens on a socket in `%TEMP%`. Only that Windows
   user can connect to it.
 
 ## Compared with other ways to run tmux on Windows
 
-- **WSL** runs Linux programs in tmux panes. The native Windows build runs
-  Windows programs.
-- **Cygwin and MSYS2** have tmux packages (Cygwin's is tmux 3.3a). They need
-  their respective environments, run under x64 emulation on Arm64 Windows
-  and use Unix paths in tmux. On the same machine, opening a new tmux window
-  takes about 40 ms with the native build and 80 to 95 ms with those packages.
+- **WSL** runs the Linux version of tmux inside a Linux distribution. New
+  panes open with the configured Linux shell by default. Windows executables
+  can be launched through WSL interoperability.
+- **Cygwin and MSYS2** package tmux for their Unix-like environments. Panes
+  typically start a shell from that environment, such as Bash. They can
+  also launch Windows programs such as Command Prompt and PowerShell.
+  The packages require their respective runtimes and use Unix-style paths.
+  In a test on the same machine, opening a new tmux window took about
+  40 ms with the native build and 80 to 95 ms with those packages.
 
 ## Differences from tmux on Unix
 
