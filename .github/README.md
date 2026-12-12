@@ -24,9 +24,10 @@ Run this command in PowerShell.
 This installs the latest regular release, or the latest preview if no
 regular release is available. Run the same command again to update.
 
-### Download and run the installer
+### Two-step install
 
-Use these steps to read the script before running it or to choose a build.
+Download the installer first if you want to read the script or pass options
+such as `-Preview` or `-Version`.
 
 #### Step 1. Download the installer
 
